@@ -247,7 +247,7 @@ td.day-cell:hover .edit-hint{opacity:1}
 </div>
 
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyokbVte4YCiAL1AxQ8qDZhKC9d5m3jzVImw083Tbg0RTY4r4uk2y5I1RxGk3M0FbgXYw/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyH9dAf6VWF9iuqjGang1ql414q57G3bJBjD8H-Gin8bzKQeZpi6U815mN1R6nnBU0NNQ/exec';
 const IS_ADMIN = location.search.includes('admin'); // URL에 ?admin 붙이면 관리자
 const DAY_KR = ['일','월','화','수','목','금','토'];
 const DAYS = ['월','화','수','목','금','토','일'];
@@ -316,9 +316,11 @@ async function sheetPost(action, data){
       alert('저장이 반영되지 않았습니다. Apps_Script_당직표.gs 최신본으로 재배포해주세요.');
       return false;
     }
-    // 배포 버전 검증: replaced/removed 카운트가 없으면 구버전
-    if(json.data && (json.data.saved||json.data.deleted) && json.data.replaced===undefined && json.data.removed===undefined){
-      alert('배포된 Apps Script가 구버전(v2.1 미만)입니다.\n코드 저장만으로는 반영되지 않습니다.\n배포 → 배포 관리 → ✏️ → 버전: "새 버전" → 배포 를 해주세요.');
+    // 배포 버전 검증: 스케줄 저장/삭제 응답에만 카운트 요구 (saveBaseWork 등은 제외)
+    if((action==='saveSchedule'||action==='deleteSchedule')
+       && json.data && (json.data.saved||json.data.deleted)
+       && json.data.replaced===undefined && json.data.removed===undefined){
+      alert('배포된 Apps Script가 구버전입니다.\n배포 → 배포 관리 → ✏️ → 버전: "새 버전" → 배포 를 해주세요.');
     }
     // 삭제인데 시트에서 매칭된 행이 0개면 알림 (덮어쓰기/삭제 실패 진단)
     if(json.data && json.data.deleted && json.data.removed===0){
