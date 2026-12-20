@@ -423,6 +423,12 @@ function getBase(teacher,dayKr,dateIso){
   versions.sort((a,b)=>(a.effectiveDate||'').localeCompare(b.effectiveDate||''));
   return versions[versions.length-1].schedule[dayKr]||null;
 }
+// 해당 날짜에 적용되는 기본근무 버전이 '근무 없음'(빈 블록)이면 퇴사·제외 상태
+function isQuit(teacher,dateIso){
+  const v=baseWork.filter(x=>x.teacher===teacher&&(!x.effectiveDate||x.effectiveDate<=dateIso))
+    .sort((a,b)=>(a.effectiveDate||'').localeCompare(b.effectiveDate||''));
+  return v.length>0&&!Object.keys(v[v.length-1].schedule||{}).length;
+}
 function getSch(teacher,dateIso){
   const matches=schedule.filter(s=>s.date===dateIso&&s.teacher===teacher);
   return matches.length?matches[matches.length-1]:null; // 중복 시 최신(마지막) 우선
@@ -711,7 +717,9 @@ function openAddWork(dateIso){
   document.getElementById('edit-label').textContent=`${dateIso} (${DAY_KR[dow]})`;
   // 선생님 선택 필드 표시
   const sel=document.getElementById('edit-teacher-sel');
-  sel.innerHTML=baseWork.map(b=>`<option value="${b.teacher}">${b.teacher}</option>`).join('')
+  // 이름 중복 제거, 그 날짜 기준 근무 제외(퇴사)된 사람은 빼기
+  const names=[...new Set(baseWork.map(b=>b.teacher))].filter(t=>!isQuit(t,dateIso));
+  sel.innerHTML=names.map(t=>`<option value="${escAttr(t)}">${escHtml(t)}</option>`).join('')
     +'<option value="__new__">직접 입력...</option>';
   document.getElementById('edit-teacher-wrap').style.display='';
   document.getElementById('edit-start').value='';
