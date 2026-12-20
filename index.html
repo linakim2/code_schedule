@@ -76,6 +76,13 @@ td.day-cell:hover .edit-hint{opacity:1}
 .field input:focus,.field select:focus{border-color:var(--blue-m)}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .macts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.mode-tabs{display:flex;gap:4px;background:var(--gray-bg);padding:4px;border-radius:12px;margin-bottom:8px}
+.mode-tabs button{flex:1;font:inherit;font-size:13px;padding:9px 4px;border:0;border-radius:9px;background:transparent;color:var(--txt2);cursor:pointer;min-height:40px}
+.mode-tabs button.on{background:var(--w);color:var(--txt);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.mode-help{font-size:12px;color:var(--txt2);margin:0 0 12px;line-height:1.5}
+.radio-row{display:flex;gap:16px;font-size:13px}
+.radio-row label{display:flex!important;align-items:center;gap:6px;font-weight:400;cursor:pointer;white-space:nowrap;width:auto!important;margin:0!important;font-size:13px!important;color:var(--txt)!important}
+.radio-row input{width:auto!important;margin:0;flex:none}
 .btn{font:inherit;font-size:13px;padding:8px 18px;border-radius:20px;border:1px solid var(--bdr);background:var(--w);cursor:pointer;color:var(--txt2)}
 .btn:hover{background:var(--gray-bg)}
 .btn-p{background:var(--txt);color:#fff;border-color:var(--txt)}
@@ -199,33 +206,43 @@ td.day-cell:hover .edit-hint{opacity:1}
       <label>선생님 *</label>
       <select id="edit-teacher-sel"></select>
     </div>
-    <div class="field-row">
+    <div class="mode-tabs" id="mode-tabs" role="tablist">
+      <button type="button" data-mode="change" onclick="setMode('change')">시간 변경</button>
+      <button type="button" data-mode="off" onclick="setMode('off')">휴무</button>
+      <button type="button" data-mode="swap" onclick="setMode('swap')">다른 날로 대체</button>
+    </div>
+    <p class="mode-help" id="mode-help"></p>
+
+    <div id="sec-swap-today" class="field" style="display:none">
+      <label>이 날은</label>
+      <div class="radio-row">
+        <label><input type="radio" name="swap-today" value="off" checked onchange="toggleSwapToday()"> 하루 전체 쉼</label>
+        <label><input type="radio" name="swap-today" value="part" onchange="toggleSwapToday()"> 일부만 근무</label>
+      </div>
+    </div>
+    <div id="sec-time" class="field-row">
       <div class="field">
-        <label>변경 시작 시간</label>
-        <input type="time" id="edit-start" placeholder="변경 시에만 입력">
+        <label id="lbl-start">출근 시간</label>
+        <input type="time" id="edit-start">
       </div>
       <div class="field">
-        <label>변경 종료 시간</label>
+        <label id="lbl-end">퇴근 시간</label>
         <input type="time" id="edit-end">
       </div>
     </div>
-    <div class="field">
-      <label>특이사항 메모</label>
-      <input id="edit-note" placeholder="예) 외출, 조기퇴근">
-    </div>
-    <div class="field" style="border-top:1px solid var(--bdr);padding-top:12px">
-      <label>대체 출근 <small style="font-weight:400;color:#aaa">위 변경 시간을 입력하면 이 날 그 시간만 근무, 비우면 완전 휴무</small></label>
+    <div id="sec-swap" class="field" style="display:none">
+      <label>대신 근무하는 날</label>
       <div id="swap-rows"></div>
-      <div style="display:flex;gap:8px;margin-top:6px">
-        <button class="btn" onclick="addSwapRow()" style="font-size:12px;padding:5px 12px">+ 날짜 추가</button>
-        <button class="btn" onclick="markSwap()" style="font-size:12px;padding:5px 12px;color:#BA7517;border-color:#E8A23D;margin-left:auto">대체 등록</button>
-      </div>
+      <button class="btn" type="button" onclick="addSwapRow()" style="font-size:12px;padding:5px 12px;margin-top:6px">+ 날짜 더 추가</button>
+    </div>
+    <div class="field">
+      <label>메모 <small style="font-weight:400;color:#aaa">선택</small></label>
+      <input id="edit-note" placeholder="예) 외출, 조기퇴근, 개인일정">
     </div>
     <div class="macts">
-      <button class="btn btn-danger" id="edit-del-btn" onclick="deleteEntry()" style="margin-right:auto;display:none">초기화</button>
-      <button class="btn" onclick="markOff()" style="color:var(--red);border-color:var(--red)">휴무 처리</button>
+      <button class="btn btn-danger" id="edit-del-btn" onclick="deleteEntry()" style="margin-right:auto;display:none">기본 근무로 되돌리기</button>
       <button class="btn" onclick="closeEdit()">취소</button>
-      <button class="btn btn-p" onclick="saveEntry()">저장</button>
+      <button class="btn btn-p" onclick="submitEdit()">저장</button>
     </div>
   </div>
 </div>
@@ -247,7 +264,7 @@ td.day-cell:hover .edit-hint{opacity:1}
 </div>
 
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyH9dAf6VWF9iuqjGang1ql414q57G3bJBjD8H-Gin8bzKQeZpi6U815mN1R6nnBU0NNQ/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwXwy5gpbfNLzdErn-Vg-0vqNpCK4HlkSFdOvkKzzfMe0yLuCXbDVnMg9ijHaVS0ZW48A/exec';
 const IS_ADMIN = location.search.includes('admin'); // URL에 ?admin 붙이면 관리자
 const DAY_KR = ['일','월','화','수','목','금','토'];
 const DAYS = ['월','화','수','목','금','토','일'];
@@ -284,11 +301,11 @@ function getMonday(d){
 }
 
 function getAdminPw(){
-  let pw=sessionStorage.getItem('admin_pw');
+  let pw=sessionStorage.getItem('duty_admin_pw');
   if(!pw){
     pw=prompt('관리자 비밀번호를 입력하세요');
     if(pw===null) return null;
-    sessionStorage.setItem('admin_pw',pw);
+    sessionStorage.setItem('duty_admin_pw',pw);
   }
   return pw;
 }
@@ -299,12 +316,13 @@ async function sheetPost(action, data){
     const url=SCRIPT_URL
       +'?action='+encodeURIComponent(action)
       +'&password='+encodeURIComponent(pw)
+      +'&app=duty'
       +'&data='+encodeURIComponent(JSON.stringify(data||{}));
     const res=await fetch(url,{redirect:'follow'});
     const json=await res.json();
     if(!json.ok){
       if(json.error==='unauthorized'){
-        sessionStorage.removeItem('admin_pw');
+        sessionStorage.removeItem('duty_admin_pw');
         alert('비밀번호가 틀렸습니다. 다시 시도해주세요.');
       } else {
         alert('저장 실패: '+(json.error||'알 수 없는 오류'));
@@ -529,6 +547,11 @@ function renderWeekTable(today){
     for(let i=0;i<7;i++){dates.push(new Date(d));d.setDate(d.getDate()+1);}
   }
   const teachers=[...new Set([...baseWork.map(b=>b.teacher),...schedule.map(s=>s.teacher)])];
+  // 이번 주에 기본근무·변경근무가 하나도 없는 선생님은 숨김 (퇴사·입사 전 주). 관리자 화면은 모두 표시
+  if(!IS_ADMIN){
+    const active=teachers.filter(t=>dates.some(d=>getBase(t,DAY_KR[d.getDay()],isoDate(d))||getSch(t,isoDate(d))));
+    teachers.length=0; active.forEach(t=>teachers.push(t));
+  }
 
   let html='<table><thead><tr><th class="teacher-col">선생님</th>';
   dates.forEach(d=>{
@@ -610,7 +633,51 @@ function openEdit(dateIso, teacher){
   document.getElementById('edit-note').value=sch?.note||'';
   document.getElementById('swap-rows').innerHTML='';
   document.getElementById('edit-del-btn').style.display=sch?'':'none';
+  initEditMode(sch);
   document.getElementById('edit-overlay').classList.add('open');
+}
+
+// ── 근무 수정: 모드(시간 변경 / 휴무 / 다른 날로 대체) ──
+let editMode='change';
+const MODE_HELP={
+  change:'이 날 출근·퇴근 시간만 바꿉니다. (예: 일찍 출근, 조기 퇴근)',
+  off:'이 날 근무하지 않습니다. 다른 날 보충하지 않을 때 사용합니다.',
+  swap:'이 날 쉬는 대신 다른 날에 근무합니다. 아래에 대신 근무하는 날짜와 시간을 넣으세요.'
+};
+function setMode(m){
+  editMode=m;
+  document.querySelectorAll('#mode-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  document.getElementById('mode-help').textContent=MODE_HELP[m];
+  document.getElementById('sec-swap-today').style.display=m==='swap'?'':'none';
+  document.getElementById('sec-swap').style.display=m==='swap'?'':'none';
+  if(m==='swap'&&!document.querySelector('#swap-rows .swap-row')) addSwapRow();
+  toggleSwapToday();
+}
+function toggleSwapToday(){
+  const part=document.querySelector('input[name="swap-today"][value="part"]').checked;
+  const showTime=editMode==='change'||(editMode==='swap'&&part);
+  document.getElementById('sec-time').style.display=showTime?'':'none';
+  document.getElementById('lbl-start').textContent=editMode==='swap'?'이 날 근무 시작':'출근 시간';
+  document.getElementById('lbl-end').textContent=editMode==='swap'?'이 날 근무 종료':'퇴근 시간';
+}
+function initEditMode(sch){
+  const note=sch?.note||'';
+  let m='change';
+  if(sch&&!sch.start&&!sch.end&&note.startsWith('휴무')) m='off';
+  else if(note.includes('→')&&note.includes('대체')) m='swap';
+  document.querySelector('input[name="swap-today"][value="'+(sch&&(sch.start||sch.end)?'part':'off')+'"]').checked=true;
+  setMode(m);
+}
+function submitEdit(){
+  if(editMode==='off') return markOff();
+  if(editMode==='swap'){
+    const part=document.querySelector('input[name="swap-today"][value="part"]').checked;
+    if(!part){document.getElementById('edit-start').value='';document.getElementById('edit-end').value='';}
+    return markSwap();
+  }
+  const st=document.getElementById('edit-start').value, en=document.getElementById('edit-end').value;
+  if(!st&&!en&&!document.getElementById('edit-note').value.trim()){alert('바꿀 출근·퇴근 시간을 입력해주세요.');return;}
+  return saveEntry();
 }
 function closeEdit(){document.getElementById('edit-overlay').classList.remove('open')}
 
@@ -652,6 +719,7 @@ function openAddWork(dateIso){
   document.getElementById('edit-note').value='';
   document.getElementById('swap-rows').innerHTML='';
   document.getElementById('edit-del-btn').style.display='none';
+  initEditMode(null);
   document.getElementById('edit-overlay').classList.add('open');
 }
 
@@ -683,7 +751,7 @@ async function markSwap(){
     const e=r.querySelector('.sw-end').value;
     if(d&&(s||e)) swaps.push({date:d,start:s,end:e});
   });
-  if(!swaps.length){alert('대체 날짜와 시간을 입력해주세요 (+ 날짜 추가 버튼으로 행을 만든 뒤 입력)');return}
+  if(!swaps.length){alert('대신 근무하는 날짜와 시간을 입력해주세요.');return}
   // 원래 날: 변경 시간이 입력돼 있으면 그 시간으로 근무 + 나머지 대체 / 비어있으면 완전 휴무 대체
   const oStart=document.getElementById('edit-start').value;
   const oEnd=document.getElementById('edit-end').value;
@@ -729,22 +797,40 @@ function deleteEntry(){
 // ── 기본 근무 설정 ──
 function openBaseModal(){
   // 버전(선생님+적용일)별 블록 + 빈 블록 1개
+  baseDeleted=[];
   const blocks=[...baseWork].sort((a,b)=>
     a.teacher.localeCompare(b.teacher)||(a.effectiveDate||'').localeCompare(b.effectiveDate||''));
-  blocks.push({teacher:'',effectiveDate:'',schedule:{}});
+  blocks.push({teacher:'',effectiveDate:'',schedule:{},isNew:true});
+  const names=[...new Set(baseWork.map(b=>b.teacher))].sort();
 
-  let html='';
+  // 특정 날짜부터 근무 제외 (퇴사·휴직)
+  let html=`<div class="base-quit" style="margin-bottom:16px;border:1px solid var(--red);border-radius:10px;padding:12px">
+    <div style="font-size:12px;font-weight:700;margin-bottom:8px">특정 날짜부터 근무 제외 (퇴사·휴직)</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field" style="flex:1 1 120px;margin-bottom:0"><label>선생님</label>
+        <select id="quit-teacher" style="width:100%;padding:6px;border:1px solid var(--bdr);border-radius:6px;font-family:inherit">${names.map(n=>`<option value="${escAttr(n)}">${escHtml(n)}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1 1 140px;margin-bottom:0"><label>이 날짜부터 제외</label>
+        <input id="quit-date" type="date"></div>
+      <button type="button" class="btn btn-p" style="flex:none" onclick="quitTeacher()">제외 적용</button>
+    </div>
+    <p style="font-size:11px;color:var(--txt2);margin:6px 0 0">선택한 날짜부터 기본 근무가 없어지고, 근무가 없는 주에는 당직표에서 이름이 보이지 않습니다. 그 전 기록은 그대로 남습니다.</p>
+  </div>`;
+
   blocks.forEach(b=>{
-    html+=`<div style="margin-bottom:16px;border:1px solid var(--bdr);border-radius:10px;padding:12px">
-      <div style="display:flex;gap:10px;margin-bottom:10px">
+    const empty=!b.isNew&&!Object.keys(b.schedule||{}).length;
+    html+=`<div class="base-block" data-orig-teacher="${b.isNew?'':escAttr(b.teacher)}" data-orig-date="${b.isNew?'':escAttr(b.effectiveDate||'')}" style="margin-bottom:16px;border:1px solid var(--bdr);border-radius:10px;padding:12px">
+      ${b.isNew?'<div style="font-size:11px;color:var(--txt2);margin-bottom:6px">새 블록 추가 (입사 또는 근무시간 변경)</div>':''}
+      ${empty?'<div style="font-size:11px;color:var(--red);font-weight:700;margin-bottom:6px">이 날짜부터 근무 없음</div>':''}
+      <div style="display:flex;gap:10px;margin-bottom:10px;align-items:flex-end">
         <div class="field" style="flex:1;margin-bottom:0">
           <label>선생님 이름</label>
-          <input class="base-teacher" value="${b.teacher}" placeholder="예) 김연정T">
+          <input class="base-teacher" value="${escAttr(b.teacher)}" placeholder="예) 김연정T">
         </div>
         <div class="field" style="flex:1;margin-bottom:0">
           <label>적용 시작일 <small style="font-weight:400;color:#aaa">비우면 처음부터</small></label>
           <input class="base-effective" type="date" value="${b.effectiveDate||''}">
         </div>
+        ${b.isNew?'':'<button type="button" class="btn" style="flex:none;color:var(--red)" onclick="removeBaseBlock(this)">삭제</button>'}
       </div>
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">`;
     DAYS.forEach(day=>{
@@ -759,14 +845,35 @@ function openBaseModal(){
     html+='</div></div>';
   });
   document.getElementById('base-form').innerHTML=html
-    +'<p style="font-size:11px;color:var(--txt2);margin-top:4px">기본시간이 중간에 바뀌면 같은 선생님으로 새 블록을 추가하고 적용 시작일을 지정하세요. 이전 이력은 그대로 유지됩니다.</p>';
+    +'<p style="font-size:11px;color:var(--txt2);margin-top:4px">기본시간이 중간에 바뀌면 같은 선생님으로 새 블록을 추가하고 적용 시작일을 지정하세요. 이전 이력은 그대로 유지됩니다. 잘못 넣은 블록은 삭제 후 저장하세요.</p>';
   document.getElementById('base-overlay').classList.add('open');
+}
+let baseDeleted=[];
+function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function escAttr(v){return escHtml(v)}
+function removeBaseBlock(btn){
+  const blk=btn.closest('.base-block');
+  const t=blk.dataset.origTeacher, d=blk.dataset.origDate;
+  if(!confirm(`${t} (${d||'처음부터'}) 블록을 삭제할까요? 저장을 눌러야 반영됩니다.`)) return;
+  baseDeleted.push({teacher:t,effectiveDate:d});
+  blk.remove();
+}
+async function quitTeacher(){
+  const teacher=document.getElementById('quit-teacher').value;
+  const effectiveDate=document.getElementById('quit-date').value;
+  if(!teacher||!effectiveDate){alert('선생님과 날짜를 선택해주세요.');return;}
+  if(!confirm(`${teacher} 선생님을 ${effectiveDate}부터 근무에서 제외할까요?`)) return;
+  baseWork=baseWork.filter(b=>!(b.teacher===teacher&&(b.effectiveDate||'')===effectiveDate));
+  baseWork.push({teacher,effectiveDate,schedule:{}});
+  closeBaseModal(); render();
+  await sheetPost('saveBaseWork',{teacher,effectiveDate,schedule:{}});
 }
 function closeBaseModal(){document.getElementById('base-overlay').classList.remove('open')}
 
 async function saveBaseAll(){
-  const rows=document.querySelectorAll('#base-form > div');
+  const rows=document.querySelectorAll('#base-form .base-block');
   const newBase=[];
+  const dels=[...baseDeleted];
   rows.forEach(row=>{
     const tEl=row.querySelector('.base-teacher');
     if(!tEl) return;
@@ -780,34 +887,41 @@ async function saveBaseAll(){
       if(s||e) schedule[day]={start:s,end:e};
     });
     newBase.push({teacher,effectiveDate,schedule});
+    // 이름이나 적용일을 바꾼 기존 블록은 예전 행을 지움
+    const ot=row.dataset.origTeacher, od=row.dataset.origDate;
+    if(ot&&(ot!==teacher||od!==effectiveDate)) dels.push({teacher:ot,effectiveDate:od});
   });
   baseWork=newBase;
   closeBaseModal(); render();
+  for(const d of dels){
+    await sheetPost('deleteBaseWork',d);
+  }
   for(const b of newBase){
     await sheetPost('saveBaseWork',{teacher:b.teacher,effectiveDate:b.effectiveDate,schedule:b.schedule});
   }
+  baseDeleted=[];
 }
 
 function adminLogin(){
   const pw=prompt('관리자 비밀번호를 입력하세요');
   if(pw===null) return;
-  sessionStorage.setItem('admin_pw',pw);
+  sessionStorage.setItem('duty_admin_pw',pw);
   location.search='?admin';
 }
 
 async function verifyAdmin(){
-  let pw=sessionStorage.getItem('admin_pw');
+  let pw=sessionStorage.getItem('duty_admin_pw');
   if(!pw){
     pw=prompt('관리자 비밀번호를 입력하세요');
     if(pw===null){ location.search=''; return false; }
-    sessionStorage.setItem('admin_pw',pw);
+    sessionStorage.setItem('duty_admin_pw',pw);
   }
   if(SCRIPT_URL==='YOUR_APPS_SCRIPT_URL_HERE') return true;
   try{
-    const res=await fetch(SCRIPT_URL+'?action=verify&password='+encodeURIComponent(pw),{redirect:'follow'});
+    const res=await fetch(SCRIPT_URL+'?action=verify&app=duty&password='+encodeURIComponent(pw),{redirect:'follow'});
     const json=await res.json();
     if(json.error==='unauthorized'){
-      sessionStorage.removeItem('admin_pw');
+      sessionStorage.removeItem('duty_admin_pw');
       alert('비밀번호가 틀렸습니다.');
       location.search='';
       return false;
